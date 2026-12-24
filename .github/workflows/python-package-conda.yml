@@ -17,10 +17,10 @@ jobs:
       run: |
         # MediaPipe needs the EGL/GLES system libraries.
         sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgles2
-        python -m pip install -r requirements.txt flake8
-    - name: Lint with flake8
+        python -m pip install -r requirements.txt ruff
+    - name: Lint with ruff
       run: |
-        # stop the build if there are Python syntax errors or undefined names
-        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+        # pyflakes rules: syntax errors, undefined names, unused imports and variables
+        ruff check . --select F
     - name: Test
       run: python -m unittest

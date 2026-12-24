@@ -50,13 +50,13 @@ from torch.utils.data import DataLoader, TensorDataset
 from data_pipeline import LABELS, build_labeled_windows, load_frame_labels, split_train_val
 from features import (
     FeatureScaler, extract_hand_tracks, pack_model_input, resample_length, window_inputs,
+    WINDOW_SIZE,
 )
 from model import StrokeBiLSTMModel, StrokeGRUModel
 from workflow.data_setup import (  # noqa: F401 (re-exported: other stages import these from train)
     VIDEO_NAMES, csv_left_slot_spec, data_sources, file_sha256, hand_mapping, video_hand_mapping,
 )
 
-WINDOW_SIZE = 30
 TRAIN_STEP = 1  # thesis A23: dense windows; the split buffer still keeps train and val apart
 EPOCHS = 30
 BATCH_SIZE = 32
@@ -221,7 +221,7 @@ def class_weights(labels, num_classes):
     return torch.tensor(weights, dtype=torch.float32)
 
 
-def macro_f1(y_true, y_pred):
+def window_macro_f1(y_true, y_pred):
     """Average F1 over the classes present in the validation labels."""
     present = sorted(set(y_true))
     return float(f1_score(y_true, y_pred, labels=present, average="macro", zero_division=0)) if present else 0.0
@@ -256,7 +256,7 @@ def fit(train_set, val_set, device, epochs=EPOCHS, embedding="cumulative", state
     for epoch in range(1, epochs + 1):
         train_loss = train_one_epoch(model, train_loader, optimizer, criterion, device)
         val_loss, val_accuracy, y_true, y_pred, _ = evaluate(model, val_loader, criterion, device)
-        val_f1 = macro_f1(y_true, y_pred)
+        val_f1 = window_macro_f1(y_true, y_pred)
         print(f"[epoch {epoch:2d}] train_loss={train_loss:.4f} val_loss={val_loss:.4f} "
               f"val_acc={val_accuracy:.3f} val_macro_f1={val_f1:.3f}")
         score = val_f1 if select_by == "macro_f1" else val_accuracy
@@ -277,7 +277,7 @@ def fit(train_set, val_set, device, epochs=EPOCHS, embedding="cumulative", state
     present = set(y_true)
     metrics = {
         "accuracy": float(np.mean(np.array(y_true) == np.array(y_pred))),
-        "macro_f1": macro_f1(y_true, y_pred),
+        "macro_f1": window_macro_f1(y_true, y_pred),
         "f1": {name: float(f) if i in present else None for i, (name, f) in enumerate(zip(LABELS, per_class))},
         "val_windows": len(y_true),
     }

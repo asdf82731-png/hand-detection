@@ -14,7 +14,7 @@ import torch
 import os
 import tempfile
 
-from evaluate import block_counts, check_independent, labeled_strokes, macro_f1, match_events, score, summarize
+from evaluate import block_counts, check_independent, labeled_strokes, event_macro_f1, match_events, score, summarize
 from features import hand_state, resample_length
 from inference import WINDOW_SIZE, load_checkpoint, stroke_metrics, stroke_spans
 from model import CumulativeEmbedding, PathDevelopment
@@ -339,12 +339,12 @@ class TestEvaluationProtocol(unittest.TestCase):
         counts = np.zeros((4, 3), dtype=np.int64)
         counts[FULL] = (100, 100, 100)
         counts[UP] = (2, 0, 0)
-        self.assertAlmostEqual(macro_f1(counts), 0.5)
+        self.assertAlmostEqual(event_macro_f1(counts), 0.5)
 
     def test_a_stroke_type_never_played_does_not_enter_macro_f1(self):
         counts = np.zeros((4, 3), dtype=np.int64)
         counts[FULL] = (10, 10, 10)
-        self.assertEqual(macro_f1(counts), 1.0)
+        self.assertEqual(event_macro_f1(counts), 1.0)
 
     def test_block_counts_match_score_even_across_a_block_edge(self):
         # Splitting into blocks must not change what counts as a match, or the
@@ -484,10 +484,10 @@ class TestTrainingHelpers(unittest.TestCase):
         self.assertAlmostEqual(w[0].item() * 10, w[5].item() * 90, places=4)  # equal total weight per class
 
     def test_macro_f1_is_not_fooled_by_predicting_the_common_class(self):
-        from train import macro_f1
+        from train import window_macro_f1
         y_true = [5] * 90 + [0] * 10
         always_hold = [5] * 100
-        self.assertLess(macro_f1(y_true, always_hold), 0.5)  # accuracy would be 0.90
+        self.assertLess(window_macro_f1(y_true, always_hold), 0.5)  # accuracy would be 0.90
 
     def test_the_same_seed_gives_the_same_model(self):
         from model import StrokeBiLSTMModel

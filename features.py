@@ -21,6 +21,9 @@ from pipeline import BONE_CONNECTIONS, _assign_hand_slots, create_hand_tracker, 
 # of being squashed into 1280x720.
 REFERENCE_HEIGHT = 720
 
+# Frames per model input window; training and inference must agree on it.
+WINDOW_SIZE = 30
+
 HANDS = ("left", "right")
 _SLOT_TO_HAND = {"Left": "left", "Right": "right"}
 

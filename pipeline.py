@@ -126,52 +126,6 @@ def create_hand_tracker():
     """
     return _Hands(tracking=True)
 
-# 1. Video Validation
-
-def check_video_file(video_path):
-    """
-    Check if video file exists and can be opened
-    Returns tuple of (is_valid, error_message)
-    """
-    if not os.path.exists(video_path):
-        return False, f"Video file not found: {video_path}"
-
-    cap = cv2.VideoCapture(video_path)
-    if not cap.isOpened():
-        return False, f"Failed to open video: {video_path}"
-
-    fps = cap.get(cv2.CAP_PROP_FPS)
-    frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    if fps <= 0 or frame_count <= 0:
-        return False, f"Invalid video metrics - FPS: {fps}, Frames: {frame_count}"
-
-    cap.release()
-    return True, "OK"
-
-# 2. Frame Extraction
-
-def extract_screenshots(video_path, frame_interval=30):
-    """
-    Read video and return a list of frames sampled every frame_interval
-    """
-    is_valid, error_msg = check_video_file(video_path)
-    if not is_valid:
-        raise ValueError(error_msg)
-
-    cap = cv2.VideoCapture(video_path)
-    screenshots = []
-    frame_idx = 0
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
-        if frame_idx % frame_interval == 0:
-            screenshots.append(frame)
-        frame_idx += 1
-    cap.release()
-    return screenshots
-
-
 _ROTATIONS = {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
 
 
@@ -227,151 +181,18 @@ def _assign_hand_slots(labels, scores, center_xs):
     return list(labels)
 
 
-def _extract_hand_joint_blocks(image, hands=mp_hands):
-    """Run MediaPipe once and return (left_hand, right_hand), each (21, 9)."""
-    image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-    labels, scores, hands_landmarks = hands.process(image_rgb)
+# Metrics & Confusion Matrices
 
-    # Initialize arrays for both hands (21 landmarks each)
-    left_hand = np.zeros((21, 9), dtype=np.float32)
-    right_hand = np.zeros((21, 9), dtype=np.float32)
-
-    if hands_landmarks:
-        slots = _assign_hand_slots(labels, scores, [np.mean([lm.x for lm in hl]) for hl in hands_landmarks])
-        for hand_landmarks, hand_type in zip(hands_landmarks, slots):
-            if hand_type is None:
-                continue
-
-            # Extract coordinates (x,y,z) for each landmark
-            coords = np.array([[lm.x, lm.y, lm.z] for lm in hand_landmarks])
-
-            # Calculate velocity (zero for first and last points)
-            velocity = np.zeros_like(coords)
-            if len(coords) > 2:
-                velocity[1:-1] = coords[2:] - coords[:-2]
-
-            # Calculate distance from center (wrist)
-            dist_center = np.linalg.norm(coords - coords[0], axis=1, keepdims=True)
-
-            # Calculate bone lengths
-            bone_len = np.linalg.norm(
-                np.diff(coords, axis=0, prepend=coords[0:1]),
-                axis=1,
-                keepdims=True
-            )
-
-            # Initialize angles as zeros
-            angle = np.zeros((21, 1), dtype=np.float32)
-
-            # Combine all features (9 features per landmark)
-            features = np.concatenate([
-                coords,        # 3 (x,y,z)
-                velocity,      # 3 (vx,vy,vz)
-                angle,         # 1
-                dist_center,   # 1
-                bone_len       # 1
-            ], axis=1)
-
-            if hand_type == "Left":
-                left_hand = features
-            else:
-                right_hand = features
-
-    return left_hand, right_hand
-
-
-def _compute_bone_block(hand_joints):
-    """Skeletal bone-vector block (20, 9) — midpoint + direction per bone, padded — for one hand's (21, 9) joints."""
-    bones = np.zeros((20, 6), dtype=np.float32)
-    for i, (j1, j2) in enumerate(BONE_CONNECTIONS):
-        try:
-            joint1 = hand_joints[j1]
-            joint2 = hand_joints[j2]
-
-            # Midpoint (3D)
-            midpoint = (joint1[:3] + joint2[:3]) / 2
-            # Direction vector (3D)
-            direction = joint2[:3] - joint1[:3]
-
-            bones[i] = np.concatenate([midpoint, direction])
-        except Exception as e:
-            print(f"Error processing bone {i}: {str(e)}")
-            bones[i] = np.zeros(6)
-
-    # Pad bones to 9 features (for stacking compatibility)
-    return np.pad(bones, ((0, 0), (0, 3)), mode='constant')
-
-
-def preprocess_landmarks(image):
-    """Combined-hands feature block (62, 9): both hands' joints, bones from the left-hand slot."""
-    left_hand, right_hand = _extract_hand_joint_blocks(image)
-    joints = np.vstack([left_hand, right_hand])
-    bone_part_padded = _compute_bone_block(left_hand)
-    return np.vstack([joints, bone_part_padded])
-
-
-def preprocess_landmarks_per_hand(image, hands):
-    """
-    Independent per-hand feature blocks (62, 9) each: the other hand's joints and
-    bones are zeroed out so the shared model can be run once per hand and produce
-    a genuinely separate left-hand and right-hand prediction.
-
-    `hands` is a tracker from create_hand_tracker(), one per video.
-    """
-    left_hand, right_hand = _extract_hand_joint_blocks(image, hands)
-    zeros_hand = np.zeros((21, 9), dtype=np.float32)
-
-    left_only = np.vstack([np.vstack([left_hand, zeros_hand]), _compute_bone_block(left_hand)])
-    right_only = np.vstack([np.vstack([zeros_hand, right_hand]), _compute_bone_block(right_hand)])
-    return left_only, right_only
-
-
-# 4. Windowing
-
-def create_feature_windows(landmarks_list, window_size=30, step=1):
-    """
-    Slide a window over the sequence of landmark vectors
-    """
-    windows = []
-    for start in range(0, len(landmarks_list) - window_size + 1, step):
-        window = landmarks_list[start:start + window_size]
-        windows.append(np.stack(window, axis=0))
-    return windows
-
-# 5. Metrics & Confusion Matrices
-
-LABELS = ["Full", "Down", "Up", "Tab"]
-
-
-def _collapse_events(predictions):
-    """
-    Merge temporally consecutive windows sharing the same predicted label into
-    a single detected event, so overlapping sliding windows don't multiply-count
-    the same physical stroke. Returns a list of label indices, one per event.
-
-    NOTE: an earlier version also gated windows on softmax confidence, dropping
-    low-confidence ones as "uncertain". Measured against real labeled clips,
-    this checkpoint's confidence scores did not separate correct from incorrect
-    predictions (wrong predictions were sometimes more "confident" than right
-    ones), so that gate was removed rather than ship a threshold that silently
-    discards correct detections.
-    """
-    events = []
-    current_label = None
-    for pred in predictions:
-        label = int(np.argmax(np.asarray(pred).reshape(-1)))
-        if label != current_label:
-            events.append(label)
-            current_label = label
-    return events
+# Stroke names the API reports; the model's first four classes (data_pipeline.LABELS) in the same order.
+STROKE_NAMES = ["Full", "Down", "Up", "Tab"]
 
 
 def _evaluate_hand_events(events):
     """Confusion matrix, per-event counts and accuracy for one hand's detected events (label indices)."""
     if not events:
-        cm = np.zeros((len(LABELS), len(LABELS)), dtype=int)
-        counts = {label: 0 for label in LABELS}
-        accuracy_per_class = {label: 0.0 for label in LABELS}
+        cm = np.zeros((len(STROKE_NAMES), len(STROKE_NAMES)), dtype=int)
+        counts = {label: 0 for label in STROKE_NAMES}
+        accuracy_per_class = {label: 0.0 for label in STROKE_NAMES}
         return cm, counts, accuracy_per_class
 
     preds = np.array(events)
@@ -380,23 +201,17 @@ def _evaluate_hand_events(events):
     true_label = int(preds[0]) if len(set(events)) == 1 else 1
     y_true = np.full_like(preds, true_label)
 
-    cm = confusion_matrix(y_true, preds, labels=range(len(LABELS)))
+    cm = confusion_matrix(y_true, preds, labels=range(len(STROKE_NAMES)))
 
     accuracy_per_class = {}
-    for i, label in enumerate(LABELS):
+    for i, label in enumerate(STROKE_NAMES):
         total = cm[i].sum()
         correct = cm[i, i]
         accuracy = (correct / total * 100) if total else 0.0
         accuracy_per_class[label] = round(accuracy, 2)
 
-    counts = {label: int(count) for label, count in zip(LABELS, cm.sum(axis=0))}
+    counts = {label: int(count) for label, count in zip(STROKE_NAMES, cm.sum(axis=0))}
     return cm, counts, accuracy_per_class
-
-
-def evaluate_metrics(left_predictions, right_predictions, cm_base_url, vid_id, static_dir):
-    return evaluate_event_metrics(
-        _collapse_events(left_predictions), _collapse_events(right_predictions), cm_base_url, vid_id, static_dir
-    )
 
 
 # Thesis 4.6.6: below this accuracy a stroke type gets an improvement
@@ -415,7 +230,7 @@ def expected_count_accuracy(counts, expected):
     played one. Types the user gave no count (or 0) for get None.
     """
     accuracy = {}
-    for label in LABELS:
+    for label in STROKE_NAMES:
         actual = (expected or {}).get(label)
         accuracy[label] = round(min(counts[label], actual) / actual * 100, 2) if actual else None
     return accuracy
@@ -443,7 +258,7 @@ def build_suggestions(hand_results, threshold=SUGGESTION_THRESHOLD):
 def evaluate_event_metrics(left_events, right_events, cm_base_url, vid_id, static_dir, expected=None):
     """
     Response fields from each hand's detected stroke events (lists of indices
-    into LABELS). expected: optional {"left": {"Full": n, ...}, "right": {...}},
+    into STROKE_NAMES). expected: optional {"left": {"Full": n, ...}, "right": {...}},
     the number of each stroke the user set out to play. With it, accuracy is
     the thesis definition (expected_count_accuracy); without it, the
     self-consistency score, which is not measured against anything real.
@@ -459,7 +274,7 @@ def evaluate_event_metrics(left_events, right_events, cm_base_url, vid_id, stati
     # Save confusion matrix as image
     def save_cm(cm, hand):
         fig, ax = plt.subplots()
-        sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", xticklabels=LABELS, yticklabels=LABELS, cbar=False)
+        sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", xticklabels=STROKE_NAMES, yticklabels=STROKE_NAMES, cbar=False)
         ax.set_xlabel("Predicted")
         ax.set_ylabel("True")
         ax.set_title(f"{hand} Hand Confusion Matrix")

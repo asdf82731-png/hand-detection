@@ -40,7 +40,7 @@ from data_pipeline import LABEL_TO_INDEX, LABELS, build_labeled_windows, load_fr
 from features import FeatureScaler
 from model import StrokeGRUModel as GRUBaseline  # train.py --model gru trains the same model
 from train import (
-    VIDEO_NAMES, WINDOW_SIZE, csv_left_slot_spec, data_sources, fit, load_split_windows, macro_f1, set_seed, to_dataset,
+    VIDEO_NAMES, WINDOW_SIZE, csv_left_slot_spec, data_sources, fit, load_split_windows, window_macro_f1, set_seed, to_dataset,
 )
 
 STROKE_TYPE_OF_VIDEO = {"Full": "full_stroke", "Down": "down_stroke", "Up": "up_stroke", "Tab": "tab_stroke"}
@@ -84,7 +84,7 @@ def rule_baseline(data_dir, csv_left_slot, with_type):
 
 
 def scores(y_true, y_pred):
-    return float(np.mean(np.array(y_true) == np.array(y_pred))), macro_f1(y_true, y_pred)
+    return float(np.mean(np.array(y_true) == np.array(y_pred))), window_macro_f1(y_true, y_pred)
 
 
 def gru_scores(train_windows, val_windows, device):

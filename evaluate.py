@@ -37,7 +37,7 @@ import torch
 
 from data_pipeline import LABEL_TO_INDEX, load_frame_labels
 from inference import NUM_STROKES, analyze, load_checkpoint
-from pipeline import LABELS
+from pipeline import STROKE_NAMES
 from workflow.data_setup import file_sha256
 
 # A detected stroke counts as the labeled one if their frame ranges overlap,
@@ -119,7 +119,7 @@ def score(detected, labeled, tolerance=BOUNDARY_TOLERANCE):
     """Per stroke type name: labeled, detected, count_error, precision, recall, f1 (None when undefined)."""
     matched = match_events(detected, labeled, tolerance)
     result = {}
-    for index, name in enumerate(LABELS):
+    for index, name in enumerate(STROKE_NAMES):
         n_true = sum(1 for label, _, _ in labeled if label == index)
         n_detected = sum(1 for label, _, _ in detected if label == index)
         precision, recall, f1 = _prf(n_true, n_detected, matched[index])
@@ -149,7 +149,7 @@ def block_counts(detected, labeled, tolerance=BOUNDARY_TOLERANCE, block_frames=B
     return blocks
 
 
-def macro_f1(counts):
+def event_macro_f1(counts):
     """Mean event F1 over stroke types with labeled strokes; counts is (NUM_STROKES, 3). None if none."""
     f1s = [_prf(*counts[i])[2] or 0.0 for i in range(NUM_STROKES) if counts[i, 0]]
     return sum(f1s) / len(f1s) if f1s else None
@@ -173,7 +173,7 @@ def summarize(blocks, samples=BOOTSTRAP_SAMPLES, confidence=CONFIDENCE, seed=0):
         return [float(np.quantile(values, alpha)), float(np.quantile(values, 1 - alpha))] if values else None
 
     per_type = {}
-    for i, name in enumerate(LABELS):
+    for i, name in enumerate(STROKE_NAMES):
         precision, recall, f1 = _prf(*total[i])
         per_type[name] = {
             "support": int(total[i, 0]), "detected": int(total[i, 1]), "count_error": int(total[i, 1] - total[i, 0]),
@@ -184,7 +184,7 @@ def summarize(blocks, samples=BOOTSTRAP_SAMPLES, confidence=CONFIDENCE, seed=0):
     abs_error = lambda c: int(np.abs(c[:, 1] - c[:, 0]).sum())
     return {
         "per_type": per_type,
-        "macro_f1": macro_f1(total), "macro_f1_ci": interval([macro_f1(r) for r in resampled]),
+        "macro_f1": event_macro_f1(total), "macro_f1_ci": interval([event_macro_f1(r) for r in resampled]),
         "abs_count_error": abs_error(total), "abs_count_error_ci": interval([abs_error(r) for r in resampled]),
         "blocks": len(blocks),
     }
