@@ -18,8 +18,8 @@ import os
 
 import numpy as np
 
-from data_pipeline import load_frame_labels
-from features import extract_raw_hand_coords
+from handdet.data_pipeline import load_frame_labels
+from handdet.features import extract_raw_hand_coords
 from workflow.data_setup import VIDEO_NAMES, csv_left_slot_spec, data_sources, video_hand_mapping
 
 GROUPS = {

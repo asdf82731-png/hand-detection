@@ -47,12 +47,12 @@ import torch.nn as nn
 from sklearn.metrics import classification_report, confusion_matrix, f1_score, roc_auc_score
 from torch.utils.data import DataLoader, TensorDataset
 
-from data_pipeline import LABELS, build_labeled_windows, load_frame_labels, split_train_val
-from features import (
+from handdet.data_pipeline import LABELS, build_labeled_windows, load_frame_labels, split_train_val
+from handdet.features import (
     FeatureScaler, extract_hand_tracks, pack_model_input, resample_length, window_inputs,
     WINDOW_SIZE,
 )
-from model import StrokeBiLSTMModel, StrokeGRUModel
+from handdet.model import StrokeBiLSTMModel, StrokeGRUModel
 from workflow.data_setup import (  # noqa: F401 (re-exported: other stages import these from train)
     VIDEO_NAMES, csv_left_slot_spec, data_sources, file_sha256, hand_mapping, video_hand_mapping,
 )

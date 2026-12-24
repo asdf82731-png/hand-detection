@@ -36,9 +36,9 @@ import numpy as np
 import torch
 
 from autolabel import label_source
-from data_pipeline import LABEL_TO_INDEX, LABELS, build_labeled_windows, load_frame_labels, parse_frame_id, split_train_val
-from features import FeatureScaler
-from model import StrokeGRUModel as GRUBaseline  # train.py --model gru trains the same model
+from handdet.data_pipeline import LABEL_TO_INDEX, LABELS, build_labeled_windows, load_frame_labels, parse_frame_id, split_train_val
+from handdet.features import FeatureScaler
+from handdet.model import StrokeGRUModel as GRUBaseline  # train.py --model gru trains the same model
 from train import (
     VIDEO_NAMES, WINDOW_SIZE, csv_left_slot_spec, data_sources, fit, load_split_windows, window_macro_f1, set_seed, to_dataset,
 )

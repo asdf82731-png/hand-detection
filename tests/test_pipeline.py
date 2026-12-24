@@ -10,9 +10,9 @@ import unittest
 import cv2
 import numpy as np
 
-from pipeline import _assign_hand_slots, mp_hands, read_upright_frames
+from handdet.pipeline import _assign_hand_slots, mp_hands, read_upright_frames
 
-TEST_DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_data")
+TEST_DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "test_data")
 
 
 def _bright_corner(frame):

@@ -35,9 +35,9 @@ import numpy as np
 
 import torch
 
-from data_pipeline import LABEL_TO_INDEX, load_frame_labels
-from inference import NUM_STROKES, analyze, load_checkpoint
-from pipeline import STROKE_NAMES
+from handdet.data_pipeline import LABEL_TO_INDEX, load_frame_labels
+from handdet.inference import NUM_STROKES, analyze, load_checkpoint
+from handdet.pipeline import STROKE_NAMES
 from workflow.data_setup import file_sha256
 
 # A detected stroke counts as the labeled one if their frame ranges overlap,

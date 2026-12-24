@@ -9,9 +9,9 @@ import os
 import threading
 import uuid
 import torch
-from pipeline import evaluate_event_metrics
-from inference import analyze, load_checkpoint
-from pipeline import STROKE_NAMES
+from handdet.pipeline import evaluate_event_metrics
+from handdet.inference import analyze, load_checkpoint
+from handdet.pipeline import STROKE_NAMES
 
 # === Configuration ===
 MODEL_PATH = os.getenv("MODEL_PATH", "multi_motion_model_7class.pt")

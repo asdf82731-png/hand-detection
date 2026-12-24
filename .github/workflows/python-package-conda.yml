@@ -25,4 +25,4 @@ jobs:
         # pyflakes rules: syntax errors, undefined names, unused imports and variables
         ruff check . --select F
     - name: Test
-      run: python -m unittest
+      run: python -m unittest discover -s tests -t .

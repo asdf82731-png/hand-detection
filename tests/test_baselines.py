@@ -9,7 +9,7 @@ import numpy as np
 import torch
 
 from baselines import GRUBaseline, majority_predictions, rule_window_predictions
-from data_pipeline import LABEL_TO_INDEX, LABELS, build_labeled_windows, split_train_val
+from handdet.data_pipeline import LABEL_TO_INDEX, LABELS, build_labeled_windows, split_train_val
 from detection_by_label import detection_by_group, longest_run
 from train import WINDOW_SIZE
 

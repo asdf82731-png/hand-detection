@@ -6,12 +6,12 @@ pipeline.evaluate_event_metrics(). Used by main.py.
 import numpy as np
 import torch
 
-from features import (
+from handdet.features import (
     FeatureScaler, extract_hand_tracks, long_gaps, pack_model_input, resample_to_fps, source_frame_count, video_fps,
     WINDOW_SIZE, window_inputs,
 )
-from model import StrokeBiLSTMModel, StrokeGRUModel
-from pipeline import STROKE_NAMES
+from handdet.model import StrokeBiLSTMModel, StrokeGRUModel
+from handdet.pipeline import STROKE_NAMES
 
 # The training footage was filmed at 30fps (thesis 4.2). Uploads at another
 # frame rate are resampled to it so a window spans the same 1 second and

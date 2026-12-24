@@ -10,8 +10,8 @@ import unittest
 import cv2
 import numpy as np
 
-from features import extract_hand_positions, resample_to_fps, video_fps, window_features
-from inference import MIN_RUN_WINDOWS, TRAIN_FPS, recognize, stroke_events, to_training_fps
+from handdet.features import extract_hand_positions, resample_to_fps, video_fps, window_features
+from handdet.inference import MIN_RUN_WINDOWS, TRAIN_FPS, recognize, stroke_events, to_training_fps
 
 FULL, DOWN, UP, TAB, DOWN_HOLD, UP_HOLD, NONE = range(7)
 

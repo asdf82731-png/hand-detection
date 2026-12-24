@@ -55,9 +55,9 @@ import os
 
 import numpy as np
 
-from data_pipeline import LABELS, load_frame_labels, parse_frame_id
+from handdet.data_pipeline import LABELS, load_frame_labels, parse_frame_id
 from evaluate import labeled_strokes, score
-from features import _IMAGE_EXTENSIONS, extract_raw_tracks, hand_state, video_fps
+from handdet.features import _IMAGE_EXTENSIONS, extract_raw_tracks, hand_state, video_fps
 
 DEFAULT_FPS = 30  # frame folders carry no frame rate; the thesis footage is 30fps
 

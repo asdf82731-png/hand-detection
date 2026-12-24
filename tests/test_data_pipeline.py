@@ -10,7 +10,7 @@ import unittest
 
 import numpy as np
 
-from data_pipeline import (
+from handdet.data_pipeline import (
     LABEL_TO_INDEX,
     build_labeled_windows,
     load_frame_labels,

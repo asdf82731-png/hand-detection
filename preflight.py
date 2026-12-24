@@ -25,8 +25,8 @@ import shutil
 import sys
 
 from check_labels import check_file
-from data_pipeline import load_frame_labels, parse_frame_id
-from features import source_frame_count
+from handdet.data_pipeline import load_frame_labels, parse_frame_id
+from handdet.features import source_frame_count
 from workflow.data_setup import VIDEO_NAMES, data_sources, file_sha256
 
 STROKE_LABELS = ("full_stroke", "down_stroke", "up_stroke", "tab_stroke")
@@ -43,7 +43,7 @@ def csv_label_counts(path):
     none: that column is where an older Down.csv kept its holds, and the loader
     reads only the label column.
     """
-    from data_pipeline import normalize_label
+    from handdet.data_pipeline import normalize_label
     counts, hold_as_none = {}, 0
     with open(path, newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)

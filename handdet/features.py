@@ -11,8 +11,8 @@ import os
 import cv2
 import numpy as np
 
-from data_pipeline import parse_frame_id
-from pipeline import BONE_CONNECTIONS, _assign_hand_slots, create_hand_tracker, create_pose_tracker, read_upright_frames
+from handdet.data_pipeline import parse_frame_id
+from handdet.pipeline import BONE_CONNECTIONS, _assign_hand_slots, create_hand_tracker, create_pose_tracker, read_upright_frames
 
 # x/y are scaled to pixel positions as if the frame were the training videos'
 # 1280x720: the short side becomes 720 and both axes get the same factor

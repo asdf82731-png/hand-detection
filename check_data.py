@@ -16,8 +16,8 @@ import os
 import cv2
 import numpy as np
 
-from data_pipeline import LABELS, load_frame_labels
-from features import HANDS, detection_rates, extract_raw_hand_coords, iter_frames, reference_size
+from handdet.data_pipeline import LABELS, load_frame_labels
+from handdet.features import HANDS, detection_rates, extract_raw_hand_coords, iter_frames, reference_size
 from workflow.data_setup import VIDEO_NAMES, data_sources
 
 STROKE_LABELS = set(LABELS[:4])
