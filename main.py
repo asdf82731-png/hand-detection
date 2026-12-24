@@ -54,8 +54,8 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 # === Phone app (PWA) ===
 # The app is built from frontend/ (React + Astryx) into webapp/ with
-# `npm run build`; the built files are committed so the server runs without
-# Node. It is mounted at the end of this file, after the API routes.
+# `npm run build` (not committed; see LOCAL_SETUP.md). It is mounted at the
+# end of this file, after the API routes, and skipped if it was never built.
 WEBAPP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webapp")
 
 class RecognitionResponse(BaseModel):

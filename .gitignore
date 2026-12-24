@@ -9,3 +9,4 @@ experiments/
 *.log
 *_auto.csv
 experiments_*/
+webapp/

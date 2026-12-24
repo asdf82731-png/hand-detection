@@ -8,9 +8,10 @@
 
 ## 1. 取得程式
 
-需要先裝好 [Git](https://git-scm.com/) 和 Python 3.9 以上（3.13 也可以）。
+需要先裝好 [Git](https://git-scm.com/)（含 Git LFS，Git for Windows 已內建）和 Python 3.9 以上（3.13 也可以）。模型檔（`*.pt`）存在 Git LFS，clone 前先執行一次 `git lfs install`，否則拿到的只是指標檔，服務會讀不到模型。
 
 ```
+git lfs install
 git clone https://github.com/asdf82731-png/hand-detection.git
 cd hand-detection
 ```
@@ -147,6 +148,17 @@ python evaluate.py --data-dir <沒用於訓練的影片資料夾> --checkpoint m
 
 ## 6. 啟動辨識服務
 
+App 畫面要先從 `frontend/` 建置到 `webapp/`（`webapp/` 不在 Git 裡，需要 [Node](https://nodejs.org/) 22 以上；只有第一次和修改介面後要做）：
+
+```
+cd frontend
+npm install
+npm run build
+cd ..
+```
+
+沒有建置時服務照樣能跑、API 可用，只是 `http://localhost:8000` 沒有畫面。
+
 ```
 uvicorn main:app --port 8000
 ```
@@ -170,13 +182,7 @@ uvicorn main:app --port 8000
 
 ### 修改 App 介面
 
-介面原始碼在 `frontend/`（React 19 + [Astryx](https://astryx.atmeta.com/docs/getting-started) 元件庫），建置好的檔案在 `webapp/`，伺服器直接提供 `webapp/`，所以只跑伺服器不需要 Node。修改 `frontend/src/` 之後要重新建置（需要 Node 22 以上）：
-
-```
-cd frontend
-npm install
-npm run build
-```
+介面原始碼在 `frontend/`（React 19 + [Astryx](https://astryx.atmeta.com/docs/getting-started) 元件庫），建置到 `webapp/`，伺服器直接提供 `webapp/`。修改 `frontend/src/` 之後，照第 6 節的指令重新建置。
 
 ### 服務的設定（環境變數，都可不設）
 
@@ -190,7 +196,7 @@ npm run build
 
 ## 7. 把模型帶回 GitHub（選用）
 
-想讓雲端的 Claude 也能用這個模型繼續調整：
+想讓雲端的 Claude 也能用這個模型繼續調整（`*.pt` 會自動存進 Git LFS；GitHub 免費方案每月約 1 GB 的 LFS 流量，CI 每次 push 都會下載模型，用量要留意）：
 
 ```
 git add multi_motion_model_7class.pt
