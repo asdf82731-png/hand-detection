@@ -27,10 +27,10 @@ python -m venv .venv
 .venv\Scripts\activate
 ```
 
-先裝 GPU 版 PyTorch（RTX 4060 用 CUDA 12.4 版；如果先裝 `requirements.txt`，Windows 上會裝到只能用 CPU 的版本）：
+先裝 GPU 版 PyTorch（RTX 4060 用 CUDA 13.2 版，需要 NVIDIA 驅動支援 CUDA 13.2 以上，可用 `nvidia-smi` 查看；如果先裝 `requirements.txt`，Windows 上會裝到只能用 CPU 的版本）：
 
 ```
-pip install torch --index-url https://download.pytorch.org/whl/cu124
+pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
 ```
 
 安裝其餘套件：
