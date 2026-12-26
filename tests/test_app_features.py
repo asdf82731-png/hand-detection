@@ -14,11 +14,11 @@ import torch
 import os
 import tempfile
 
-from evaluate import block_counts, check_independent, labeled_strokes, macro_f1, match_events, score, summarize
-from features import hand_state, resample_length
-from inference import WINDOW_SIZE, load_checkpoint, stroke_metrics, stroke_spans
-from model import CumulativeEmbedding, PathDevelopment
-from pipeline import build_suggestions, expected_count_accuracy
+from evaluate import block_counts, check_independent, labeled_strokes, event_macro_f1, match_events, score, summarize
+from handdet.features import hand_state, resample_length
+from handdet.inference import WINDOW_SIZE, load_checkpoint, stroke_metrics, stroke_spans
+from handdet.model import CumulativeEmbedding, PathDevelopment
+from handdet.pipeline import build_suggestions, expected_count_accuracy
 from train import TIME_STRETCH_FACTORS, stretched_starts
 
 FULL, DOWN, UP, TAB, DOWN_HOLD, UP_HOLD, NONE = range(7)
@@ -79,7 +79,7 @@ class TestArchitectureFixes(unittest.TestCase):
     def test_projection_shrinks_the_lstms(self):
         # M1: the LSTMs held 99.8% of 4.3M parameters for a few thousand
         # overlapping windows; projecting first must cut that sharply.
-        from model import StrokeBiLSTMModel
+        from handdet.model import StrokeBiLSTMModel
         count = lambda m: sum(p.numel() for p in m.parameters())
         original, compact = StrokeBiLSTMModel(7), StrokeBiLSTMModel(7, state_dim=6, lstm_input=128)
         self.assertLess(count(compact), count(original) / 4)
@@ -89,7 +89,7 @@ class TestArchitectureFixes(unittest.TestCase):
     def test_bidir_ends_lets_the_backward_direction_see_the_whole_window(self):
         # M2: read at the last step, the backward LSTM has seen only the last
         # frame, so earlier frames cannot change that half of the summary.
-        from model import StrokeBiLSTMModel
+        from handdet.model import StrokeBiLSTMModel
         torch.manual_seed(0)
         lstm = torch.nn.LSTM(8, 128, batch_first=True, bidirectional=True)
         x = torch.randn(1, 30, 8)
@@ -102,7 +102,7 @@ class TestArchitectureFixes(unittest.TestCase):
 
     def test_without_output_gelu_wrong_classes_can_be_scored_low(self):
         # M3: GELU floors every score at about -0.17.
-        from model import StrokeBiLSTMModel
+        from handdet.model import StrokeBiLSTMModel
         x = torch.randn(2, 30, 62, 9)
         for output_gelu in (True, False):
             model = StrokeBiLSTMModel(7, output_gelu=output_gelu).eval()
@@ -118,7 +118,7 @@ class TestArchitectureFixes(unittest.TestCase):
     def test_ablating_the_bone_path_removes_what_the_bones_contribute(self):
         # The ablation asks whether the result needs the bone path. If the
         # bone inputs still reached the output it would measure nothing.
-        from model import StrokeBiLSTMModel
+        from handdet.model import StrokeBiLSTMModel
         torch.manual_seed(0)
         x = torch.randn(2, 30, 62, 9)
         y = x.clone()
@@ -132,7 +132,7 @@ class TestArchitectureFixes(unittest.TestCase):
     def test_ablating_the_graph_layer_leaves_no_graph_to_train(self):
         # Otherwise the "no graph" run would still be training one that the
         # output does not use, and the parameter count would not show it.
-        from model import StrokeBiLSTMModel
+        from handdet.model import StrokeBiLSTMModel
         count = lambda m: sum(p.numel() for p in m.parameters())
         full = StrokeBiLSTMModel(7)
         flat = StrokeBiLSTMModel(7, use_gcn=False)
@@ -147,7 +147,7 @@ class TestArchitectureFixes(unittest.TestCase):
     def test_the_full_model_keeps_the_parameter_names_old_checkpoints_use(self):
         # The ablations add no parameters to the default model, so every
         # existing checkpoint still loads into it.
-        from model import StrokeBiLSTMModel
+        from handdet.model import StrokeBiLSTMModel
         names = set(StrokeBiLSTMModel(7, state_dim=6).state_dict())
         for expected in ("lie_embed_joint.fc.weight", "adj_bone.node_fc.weight", "gcn_bone.conv.weight",
                          "lstm_bone.weight_ih_l0", "fc.weight"):
@@ -156,8 +156,8 @@ class TestArchitectureFixes(unittest.TestCase):
 
     def test_checkpoint_rebuilds_the_architecture_it_was_trained_with(self):
         import os, tempfile
-        from features import FeatureScaler
-        from model import StrokeBiLSTMModel
+        from handdet.features import FeatureScaler
+        from handdet.model import StrokeBiLSTMModel
         config = {"lstm_input": 128, "bidir_ends": True, "output_gelu": False, "use_bones": False, "use_gcn": False}
         model = StrokeBiLSTMModel(7, **config)
         scaler = FeatureScaler(*[np.zeros(9, dtype=np.float32)] * 4)
@@ -339,12 +339,12 @@ class TestEvaluationProtocol(unittest.TestCase):
         counts = np.zeros((4, 3), dtype=np.int64)
         counts[FULL] = (100, 100, 100)
         counts[UP] = (2, 0, 0)
-        self.assertAlmostEqual(macro_f1(counts), 0.5)
+        self.assertAlmostEqual(event_macro_f1(counts), 0.5)
 
     def test_a_stroke_type_never_played_does_not_enter_macro_f1(self):
         counts = np.zeros((4, 3), dtype=np.int64)
         counts[FULL] = (10, 10, 10)
-        self.assertEqual(macro_f1(counts), 1.0)
+        self.assertEqual(event_macro_f1(counts), 1.0)
 
     def test_block_counts_match_score_even_across_a_block_edge(self):
         # Splitting into blocks must not change what counts as a match, or the
@@ -456,7 +456,7 @@ class TestElbowMatching(unittest.TestCase):
     def test_the_arm_whose_wrist_is_nearest_the_hand_is_taken(self):
         # In a portrait frame too: the pose model's normalized coordinates must
         # be scaled like the hand's, or the elbow lands off the arm.
-        from features import match_elbow
+        from handdet.features import match_elbow
         coords, _ = _hand_with_arm(0.0, 0.0, frames=1)
         hand = coords[0]
         for width, height in ((1280, 720), (720, 1280)):
@@ -468,7 +468,7 @@ class TestElbowMatching(unittest.TestCase):
 
     def test_an_arm_too_far_from_the_hand_is_not_used(self):
         # The other person's arm, or the other arm, must not be paired.
-        from features import match_elbow
+        from handdet.features import match_elbow
         coords, _ = _hand_with_arm(0.0, 0.0, frames=1)
         self.assertIsNone(match_elbow(coords[0], [((0.0, 0.0), (0.05, 0.05))], (1280, 720)))
 
@@ -484,13 +484,13 @@ class TestTrainingHelpers(unittest.TestCase):
         self.assertAlmostEqual(w[0].item() * 10, w[5].item() * 90, places=4)  # equal total weight per class
 
     def test_macro_f1_is_not_fooled_by_predicting_the_common_class(self):
-        from train import macro_f1
+        from train import window_macro_f1
         y_true = [5] * 90 + [0] * 10
         always_hold = [5] * 100
-        self.assertLess(macro_f1(y_true, always_hold), 0.5)  # accuracy would be 0.90
+        self.assertLess(window_macro_f1(y_true, always_hold), 0.5)  # accuracy would be 0.90
 
     def test_the_same_seed_gives_the_same_model(self):
-        from model import StrokeBiLSTMModel
+        from handdet.model import StrokeBiLSTMModel
         from train import set_seed
         set_seed(3)
         a = StrokeBiLSTMModel(7).fc.weight.clone()
@@ -553,18 +553,18 @@ class TestLongGaps(unittest.TestCase):
     # frame for seconds still shows smooth "motion" that can be counted.
 
     def test_only_gaps_longer_than_the_cap_are_marked(self):
-        from features import long_gaps
+        from handdet.features import long_gaps
         detected = np.array([1, 0, 0, 1, 0, 0, 0, 0, 1], dtype=bool)
         np.testing.assert_array_equal(long_gaps(detected, 3), [0, 0, 0, 0, 1, 1, 1, 1, 0])
 
     def test_frames_before_the_first_detection_count_as_a_gap(self):
         # They are filled with zeros, not with anything the hand did.
-        from features import long_gaps
+        from handdet.features import long_gaps
         np.testing.assert_array_equal(long_gaps(np.array([0, 0, 0, 1], dtype=bool), 2), [1, 1, 1, 0])
 
     def test_a_gap_separates_two_strokes_of_the_same_kind(self):
         # Without it, two strokes on either side of a blind spot merge into one.
-        from inference import GAP_LABEL, MIN_RUN_WINDOWS, stroke_spans
+        from handdet.inference import GAP_LABEL, MIN_RUN_WINDOWS, stroke_spans
         run = [0] * MIN_RUN_WINDOWS
         self.assertEqual(len(stroke_spans(run + [GAP_LABEL] * MIN_RUN_WINDOWS + run)), 2)
         self.assertEqual(len(stroke_spans([GAP_LABEL] * 10)), 0)
@@ -574,7 +574,7 @@ class TestLongGaps(unittest.TestCase):
         # which strokes are played but not counted. Reported, a lower count
         # can be told apart from fewer strokes played. A hand never seen
         # leaves every window uncounted.
-        import inference
+        from handdet import inference
         frames = 300
         detected = {"left": np.ones(frames, dtype=bool), "right": np.zeros(frames, dtype=bool)}
         detected["left"][100:107] = False
@@ -597,7 +597,7 @@ class TestLongGaps(unittest.TestCase):
     def test_gap_windows_line_up_with_the_predicted_windows(self):
         # One flag per window as predict_window_labels makes them, also when a
         # 60fps upload is resampled to 30fps.
-        from inference import WINDOW_SIZE, gap_windows
+        from handdet.inference import WINDOW_SIZE, gap_windows
         detected = np.ones(120, dtype=bool)
         detected[50:70] = False  # 20 frames: past the cap at both rates
         at_30 = gap_windows(detected, 30.0)
@@ -617,7 +617,7 @@ class TestFeatureOptions(unittest.TestCase):
     def test_backward_differences_give_the_last_frame_its_motion(self):
         # F2: a window is labeled by its last frame and the LSTM output is read
         # there, yet the thesis layout leaves that frame's velocity at 0.
-        from features import window_features
+        from handdet.features import window_features
         positions = np.zeros((6, 21, 3), dtype=np.float32)
         positions[:, 8, 0] = np.arange(6) ** 2
         forward, _ = window_features(positions)
@@ -632,7 +632,7 @@ class TestFeatureOptions(unittest.TestCase):
         # in palm lengths it is the same hand. With z left out, a third of the
         # channels (z and its velocity and acceleration) still told the model
         # how far the camera was.
-        import features
+        from handdet import features
         rng = np.random.default_rng(4)
         near = rng.uniform(100, 300, size=(10, 21, 3)).astype(np.float32)
         far = near * 0.5
@@ -653,7 +653,7 @@ class TestFeatureOptions(unittest.TestCase):
         # photo shrunk to half size gave z 0.57x, x 0.52x). Without the option
         # z must stay as reported: existing checkpoints were trained on that.
         from types import SimpleNamespace
-        from features import detect_hand_coords
+        from handdet.features import detect_hand_coords
 
         class Tracker:
             def process(self, image_rgb):
@@ -668,7 +668,7 @@ class TestFeatureOptions(unittest.TestCase):
     def test_mirrored_right_hand_looks_like_a_left_hand(self):
         # F5: the same stroke played by the right hand, seen in a mirror, must
         # reach the model exactly as the left hand's does, in the same slot.
-        from features import window_inputs
+        from handdet.features import window_inputs
         rng = np.random.default_rng(5)
         left = rng.normal(size=(30, 21, 3)).astype(np.float32)
         right = left * np.array([-1.0, 1.0, 1.0], dtype=np.float32)
@@ -683,8 +683,8 @@ class TestFeatureOptions(unittest.TestCase):
 
     def test_checkpoint_applies_the_feature_options_it_was_trained_with(self):
         import os, tempfile
-        from features import FeatureScaler
-        from model import StrokeBiLSTMModel
+        from handdet.features import FeatureScaler
+        from handdet.model import StrokeBiLSTMModel
         config = {"backward_diff": True, "palm_scale": True, "mirror_hands": True}
         scaler = FeatureScaler(*[np.zeros(9, dtype=np.float32)] * 4)
         with tempfile.TemporaryDirectory() as folder:
@@ -701,9 +701,9 @@ class TestFeatureOptions(unittest.TestCase):
         # Built as the BiLSTM, its weights would not load and the app would
         # fail at startup; predicted with hand-state inputs, the GRU would crash.
         import os, tempfile
-        from features import FeatureScaler
-        from inference import predict_window_labels
-        from model import StrokeGRUModel
+        from handdet.features import FeatureScaler
+        from handdet.inference import predict_window_labels
+        from handdet.model import StrokeGRUModel
         scaler = FeatureScaler(*[np.zeros(9, dtype=np.float32)] * 4)
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "m.pt")
@@ -722,7 +722,7 @@ class TestStrokeTimes(unittest.TestCase):
     def test_spans_become_seconds_from_the_start(self):
         # Flow report I1: counts alone cannot be drawn on a timeline or
         # checked against the video.
-        from inference import stroke_times
+        from handdet.inference import stroke_times
         times = stroke_times([(0, 30, 44), (2, 90, 104)], 30.0)
         self.assertEqual(times[0], {"stroke": "Full", "start_s": 1.0, "end_s": 1.5})
         self.assertEqual(times[1]["stroke"], "Up")

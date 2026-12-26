@@ -32,7 +32,7 @@ is for a person to look at; a real unusual order is allowed to stay.
 import argparse
 import sys
 
-from data_pipeline import load_frame_labels
+from handdet.data_pipeline import load_frame_labels
 
 # Which stroke may come next (TRAINING_DESIGN.md 6.1), where a stroke ends and where a hold rests.
 STROKE_NEXT = {

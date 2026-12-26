@@ -8,9 +8,10 @@
 
 ## 1. 取得程式
 
-需要先裝好 [Git](https://git-scm.com/) 和 Python 3.9 以上（3.13 也可以）。
+需要先裝好 [Git](https://git-scm.com/)（含 Git LFS，Git for Windows 已內建）和 Python 3.9 以上（3.13 也可以）。模型檔（`*.pt`）存在 Git LFS，clone 前先執行一次 `git lfs install`，否則拿到的只是指標檔，服務會讀不到模型。
 
 ```
+git lfs install
 git clone https://github.com/asdf82731-png/hand-detection.git
 cd hand-detection
 ```
@@ -26,10 +27,10 @@ python -m venv .venv
 .venv\Scripts\activate
 ```
 
-先裝 GPU 版 PyTorch（RTX 4060 用 CUDA 12.4 版；如果先裝 `requirements.txt`，Windows 上會裝到只能用 CPU 的版本）：
+先裝 GPU 版 PyTorch（RTX 4060 用 CUDA 13.2 版，需要 NVIDIA 驅動支援 CUDA 13.2 以上，可用 `nvidia-smi` 查看；如果先裝 `requirements.txt`，Windows 上會裝到只能用 CPU 的版本）：
 
 ```
-pip install torch --index-url https://download.pytorch.org/whl/cu124
+pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
 ```
 
 安裝其餘套件：
@@ -117,6 +118,10 @@ python preflight.py --data-dir data --out-dir experiments_1117
 
 幾秒鐘跑完，不改任何東西。它檢查：套件和 GPU、四支影片的標籤檔與畫面都在、幀編號對得上、標籤讀得進去、**停頓沒有被讀成 none**（2026-11-16 那輪的 Down.csv 就是這樣）、有揮擊的影片也有停頓、影片不是幾乎全是 none（動作沒標）、揮擊順序（`check_labels.py`）、硬碟空間。**ERROR 要先修掉才開始訓練**；WARNING 是給人看的。
 
+`run_experiments.py` 開跑前會自己執行這些檢查，有 ERROR 就直接停下、什麼都不啟動。想故意只用部分影片訓練時，加 `--skip-preflight`。
+
+也可以用 `sop.py` 一次跑完（先 preflight、再 `run_experiments.py`，任一階段失敗就停；其他參數原樣交給 `run_experiments.py`）：`python sop.py --data-dir data --csv-left-slot <同上> --seeds 0 1 2 3 4`。`--csv-left-slot` 一定要自己給：它沒有預設，也不會自動採用 `check_data.py` 的建議，要先用預覽圖確認。
+
 ### 一次比較所有選項
 
 ```
@@ -143,6 +148,17 @@ python evaluate.py --data-dir <沒用於訓練的影片資料夾> --checkpoint m
 
 ## 6. 啟動辨識服務
 
+App 畫面要先從 `frontend/` 建置到 `webapp/`（`webapp/` 不在 Git 裡，需要 [Node](https://nodejs.org/) 22 以上；只有第一次和修改介面後要做）：
+
+```
+cd frontend
+npm install
+npm run build
+cd ..
+```
+
+沒有建置時服務照樣能跑、API 可用，只是 `http://localhost:8000` 沒有畫面。
+
 ```
 uvicorn main:app --port 8000
 ```
@@ -166,13 +182,7 @@ uvicorn main:app --port 8000
 
 ### 修改 App 介面
 
-介面原始碼在 `frontend/`（React 19 + [Astryx](https://astryx.atmeta.com/docs/getting-started) 元件庫），建置好的檔案在 `webapp/`，伺服器直接提供 `webapp/`，所以只跑伺服器不需要 Node。修改 `frontend/src/` 之後要重新建置（需要 Node 22 以上）：
-
-```
-cd frontend
-npm install
-npm run build
-```
+介面原始碼在 `frontend/`（React 19 + [Astryx](https://astryx.atmeta.com/docs/getting-started) 元件庫），建置到 `webapp/`，伺服器直接提供 `webapp/`。修改 `frontend/src/` 之後，照第 6 節的指令重新建置。
 
 ### 服務的設定（環境變數，都可不設）
 
@@ -186,7 +196,7 @@ npm run build
 
 ## 7. 把模型帶回 GitHub（選用）
 
-想讓雲端的 Claude 也能用這個模型繼續調整：
+想讓雲端的 Claude 也能用這個模型繼續調整（`*.pt` 會自動存進 Git LFS；GitHub 免費方案每月約 1 GB 的 LFS 流量，CI 每次 push 都會下載模型，用量要留意）：
 
 ```
 git add multi_motion_model_7class.pt

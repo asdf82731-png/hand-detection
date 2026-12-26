@@ -5,3 +5,8 @@ temp/
 data/
 frontend/node_modules/
 experiments/
+.venv/
+*.log
+*_auto.csv
+experiments_*/
+webapp/

@@ -248,7 +248,7 @@ Tab 整支影片都停在低位，但影片內標準化後 `high_mask` 仍切成
 |---|---|---|
 | 新模型的推論程式：影片 → 每隻手的 7 類逐幀預測 → 揮擊事件（hold/none 只用來分隔、不計數，短於 3 個視窗的閃爍忽略） | Claude | ✅ `inference.py` + `test_inference.py` 完成，用假標籤訓練的試跑模型跑通整條流程（478 幀影片 CPU 約 10 秒）。「3 個視窗」是未調校的預設值，真模型出來後再調 |
 | 把 `main.py` 切換到 `inference.py`、載入新 checkpoint | Claude | ✅ 完成。服務啟動時讀 `multi_motion_model_7class.pt`，檔案不存在會直接報錯；用試跑模型上傳影片測試通過 |
-| 移除已不再使用的舊模型與舊特徵程式（`MultiMotionDevLSTMModel`、`pipeline.py` 的舊特徵函式、`multi_motion_model.pt`） | Claude | 待辦，等新模型驗證過再刪，先留著方便比較 |
+| 移除已不再使用的舊模型與舊特徵程式（`MultiMotionDevLSTMModel`、`pipeline.py` 的舊特徵函式、`multi_motion_model.pt`） | Claude | ✅ 2026-12-24 刪除（GRU 模型已驗證；`CumulativeEmbedding` 仍被新模型使用，保留） |
 | 地端操作文件 | Claude | ✅ `LOCAL_SETUP.md`。流程在 Linux 雲端環境驗證過，尚未在使用者的 Windows 電腦上實跑 |
 | `pipeline.py` 的統計函式改成可直接接收事件清單（`evaluate_event_metrics`） | Claude | ✅ 完成，回傳欄位不變 |
 | ~~更新 `index.html`~~ → 不需要，JSON schema 沒變 | — | ✅ 已確認不用改 |

@@ -9,9 +9,9 @@ import os
 import threading
 import uuid
 import torch
-from pipeline import evaluate_event_metrics
-from inference import analyze, load_checkpoint
-from pipeline import LABELS
+from handdet.pipeline import evaluate_event_metrics
+from handdet.inference import analyze, load_checkpoint
+from handdet.pipeline import STROKE_NAMES
 
 # === Configuration ===
 MODEL_PATH = os.getenv("MODEL_PATH", "multi_motion_model_7class.pt")
@@ -54,8 +54,8 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 # === Phone app (PWA) ===
 # The app is built from frontend/ (React + Astryx) into webapp/ with
-# `npm run build`; the built files are committed so the server runs without
-# Node. It is mounted at the end of this file, after the API routes.
+# `npm run build` (not committed; see LOCAL_SETUP.md). It is mounted at the
+# end of this file, after the API routes, and skipped if it was never built.
 WEBAPP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webapp")
 
 class RecognitionResponse(BaseModel):
@@ -151,7 +151,7 @@ def parse_expected_counts(text):
             if hand not in ("left", "right") or not isinstance(counts, dict):
                 raise ValueError(hand)
             for label, count in counts.items():
-                if label not in LABELS or not isinstance(count, int) or isinstance(count, bool) or count < 0:
+                if label not in STROKE_NAMES or not isinstance(count, int) or isinstance(count, bool) or count < 0:
                     raise ValueError(label)
             positive = {label: count for label, count in counts.items() if count > 0}
             if positive:
@@ -159,7 +159,7 @@ def parse_expected_counts(text):
         return expected or None
     except (ValueError, AttributeError):
         raise HTTPException(400, 'expected_counts must be JSON like {"left": {"Full": 10}, "right": {"Down": 5}} '
-                                 f"with stroke names from {LABELS} and whole numbers of 0 or more")
+                                 f"with stroke names from {STROKE_NAMES} and whole numbers of 0 or more")
 
 
 def _analyze(temp_path, vid_id, expected=None, on_progress=None):

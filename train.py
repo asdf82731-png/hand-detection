@@ -38,7 +38,6 @@ same model as before; see TRAINING_DESIGN.md):
 options give the same model and differences between options can be trusted.
 """
 import argparse
-import hashlib
 import os
 import random
 
@@ -48,14 +47,16 @@ import torch.nn as nn
 from sklearn.metrics import classification_report, confusion_matrix, f1_score, roc_auc_score
 from torch.utils.data import DataLoader, TensorDataset
 
-from data_pipeline import LABELS, build_labeled_windows, load_frame_labels, split_train_val
-from features import (
+from handdet.data_pipeline import LABELS, build_labeled_windows, load_frame_labels, split_train_val
+from handdet.features import (
     FeatureScaler, extract_hand_tracks, pack_model_input, resample_length, window_inputs,
+    WINDOW_SIZE,
 )
-from model import StrokeBiLSTMModel, StrokeGRUModel
+from handdet.model import StrokeBiLSTMModel, StrokeGRUModel
+from workflow.data_setup import (  # noqa: F401 (re-exported: other stages import these from train)
+    VIDEO_NAMES, csv_left_slot_spec, data_sources, file_sha256, hand_mapping, video_hand_mapping,
+)
 
-VIDEO_NAMES = ["Full", "Down", "Up", "Tab"]
-WINDOW_SIZE = 30
 TRAIN_STEP = 1  # thesis A23: dense windows; the split buffer still keeps train and val apart
 EPOCHS = 30
 BATCH_SIZE = 32
@@ -66,48 +67,6 @@ CHECKPOINT_PATH = "multi_motion_model_7class.pt"
 TIME_STRETCH_FACTORS = (0.8, 1.25)
 STATE_DIM = 6  # wrist height and angle, each with velocity and acceleration
 
-
-
-def data_sources(data_dir, name):
-    """(frames source, csv path) for one action: a frame folder if present, else the video."""
-    frames_dir = os.path.join(data_dir, name)
-    source = frames_dir if os.path.isdir(frames_dir) else os.path.join(data_dir, f"{name}.mp4")
-    return source, os.path.join(data_dir, f"{name}.csv")
-
-
-def hand_mapping(csv_left_slot):
-    """
-    Which tracker slot (features.HANDS) each CSV `hand` value refers to. A
-    swapped mapping trains every sample on the other hand's label without any
-    error, so it has no default: check_data.py works it out from the data. It
-    is saved in the checkpoint so inference reports left/right the same way.
-    """
-    return {"left": csv_left_slot, "right": "right" if csv_left_slot == "left" else "left"}
-
-
-def csv_left_slot_spec(text):
-    """
-    --csv-left-slot value -> (default slot, {video name: slot}): "left" or
-    "right", optionally followed by exceptions for single videos, e.g.
-    "left,Down=right". One mapping for all videos trains a video whose CSV
-    names the hands the other way on swapped labels (flow report D3).
-    """
-    default, *exceptions = [part.strip() for part in text.split(",")]
-    overrides = {}
-    for exception in exceptions:
-        name, _, slot = exception.partition("=")
-        if name not in VIDEO_NAMES or slot not in ("left", "right"):
-            raise argparse.ArgumentTypeError(f"{exception!r}: expected <video>=<left|right>, video one of {VIDEO_NAMES}")
-        overrides[name] = slot
-    if default not in ("left", "right"):
-        raise argparse.ArgumentTypeError(f"{default!r}: expected left or right first")
-    return default, overrides
-
-
-def video_hand_mapping(spec, name):
-    """The hand_mapping for one video under a csv_left_slot_spec."""
-    default, overrides = spec
-    return hand_mapping(overrides.get(name, default))
 
 
 def _sample(positions, states, first, span, slot, label, backward_diff=False, mirror_hands=False):
@@ -239,12 +198,6 @@ def one_vs_rest_auc(y_true, y_prob):
     return aucs
 
 
-def file_sha256(path):
-    """Content hash of a label CSV; evaluate.py compares it with the evaluation CSVs."""
-    with open(path, "rb") as f:
-        return hashlib.sha256(f.read()).hexdigest()
-
-
 def set_seed(seed):
     """Fix every random source training uses, so a run can be repeated exactly."""
     random.seed(seed)
@@ -268,7 +221,7 @@ def class_weights(labels, num_classes):
     return torch.tensor(weights, dtype=torch.float32)
 
 
-def macro_f1(y_true, y_pred):
+def window_macro_f1(y_true, y_pred):
     """Average F1 over the classes present in the validation labels."""
     present = sorted(set(y_true))
     return float(f1_score(y_true, y_pred, labels=present, average="macro", zero_division=0)) if present else 0.0
@@ -303,7 +256,7 @@ def fit(train_set, val_set, device, epochs=EPOCHS, embedding="cumulative", state
     for epoch in range(1, epochs + 1):
         train_loss = train_one_epoch(model, train_loader, optimizer, criterion, device)
         val_loss, val_accuracy, y_true, y_pred, _ = evaluate(model, val_loader, criterion, device)
-        val_f1 = macro_f1(y_true, y_pred)
+        val_f1 = window_macro_f1(y_true, y_pred)
         print(f"[epoch {epoch:2d}] train_loss={train_loss:.4f} val_loss={val_loss:.4f} "
               f"val_acc={val_accuracy:.3f} val_macro_f1={val_f1:.3f}")
         score = val_f1 if select_by == "macro_f1" else val_accuracy
@@ -324,7 +277,7 @@ def fit(train_set, val_set, device, epochs=EPOCHS, embedding="cumulative", state
     present = set(y_true)
     metrics = {
         "accuracy": float(np.mean(np.array(y_true) == np.array(y_pred))),
-        "macro_f1": macro_f1(y_true, y_pred),
+        "macro_f1": window_macro_f1(y_true, y_pred),
         "f1": {name: float(f) if i in present else None for i, (name, f) in enumerate(zip(LABELS, per_class))},
         "val_windows": len(y_true),
     }

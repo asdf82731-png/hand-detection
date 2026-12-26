@@ -6,14 +6,13 @@ pipeline.evaluate_event_metrics(). Used by main.py.
 import numpy as np
 import torch
 
-from features import (
+from handdet.features import (
     FeatureScaler, extract_hand_tracks, long_gaps, pack_model_input, resample_to_fps, source_frame_count, video_fps,
-    window_inputs,
+    WINDOW_SIZE, window_inputs,
 )
-from model import StrokeBiLSTMModel, StrokeGRUModel
-from pipeline import LABELS
+from handdet.model import StrokeBiLSTMModel, StrokeGRUModel
+from handdet.pipeline import STROKE_NAMES
 
-WINDOW_SIZE = 30
 # The training footage was filmed at 30fps (thesis 4.2). Uploads at another
 # frame rate are resampled to it so a window spans the same 1 second and
 # velocities mean the same thing; 29.97fps is close enough to leave alone.
@@ -24,7 +23,7 @@ DETECTION_SHARE = 0.9
 BATCH_SIZE = 64
 
 # Labels 0-3 are the four strokes that get counted (same order as
-# pipeline.LABELS); the rest are holds / none and only separate strokes.
+# pipeline.STROKE_NAMES); the rest are holds / none and only separate strokes.
 NUM_STROKES = 4
 
 # With one prediction per frame, a label that lasts fewer windows than this is
@@ -159,11 +158,11 @@ def stroke_metrics(spans, states, fps=TRAIN_FPS):
 
     These are measurements, not judgements: no target values are defined.
     """
-    per_type = {name: {"peak_height": [], "angle_range_deg": [], "peak_down_speed": []} for name in LABELS}
+    per_type = {name: {"peak_height": [], "angle_range_deg": [], "peak_down_speed": []} for name in STROKE_NAMES}
     for label, first, last in spans:
         segment = np.asarray(states[first:last + 1], dtype=np.float32)
         height, angle = segment[:, 0], segment[:, 1]
-        record = per_type[LABELS[label]]
+        record = per_type[STROKE_NAMES[label]]
         record["peak_height"].append(float(height.max()))
         record["angle_range_deg"].append(float(np.degrees(angle.max() - angle.min())))
         record["peak_down_speed"].append(float(max((-np.diff(height) * fps).max(), 0.0)) if len(height) > 1 else 0.0)
@@ -181,7 +180,7 @@ def stroke_metrics(spans, states, fps=TRAIN_FPS):
 
 def stroke_times(spans, fps):
     """Stroke spans -> [{"stroke": name, "start_s", "end_s"}] in seconds from the start of the video (flow report I1)."""
-    return [{"stroke": LABELS[label], "start_s": round(first / fps, 3), "end_s": round((last + 1) / fps, 3)}
+    return [{"stroke": STROKE_NAMES[label], "start_s": round(first / fps, 3), "end_s": round((last + 1) / fps, 3)}
             for label, first, last in spans]
 
 

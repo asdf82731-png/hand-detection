@@ -11,8 +11,8 @@ import os
 import cv2
 import numpy as np
 
-from data_pipeline import parse_frame_id
-from pipeline import BONE_CONNECTIONS, _assign_hand_slots, create_hand_tracker, create_pose_tracker, read_upright_frames
+from handdet.data_pipeline import parse_frame_id
+from handdet.pipeline import BONE_CONNECTIONS, _assign_hand_slots, create_hand_tracker, create_pose_tracker, read_upright_frames
 
 # x/y are scaled to pixel positions as if the frame were the training videos'
 # 1280x720: the short side becomes 720 and both axes get the same factor
@@ -20,6 +20,9 @@ from pipeline import BONE_CONNECTIONS, _assign_hand_slots, create_hand_tracker, 
 # 1080p upload, and a portrait upload is measured in a 720x1280 frame instead
 # of being squashed into 1280x720.
 REFERENCE_HEIGHT = 720
+
+# Frames per model input window; training and inference must agree on it.
+WINDOW_SIZE = 30
 
 HANDS = ("left", "right")
 _SLOT_TO_HAND = {"Left": "left", "Right": "right"}

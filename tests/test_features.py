@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from features import FeatureScaler, detect_hand_coords, fill_missing, pack_model_input, reference_size, window_features, wrist_relative
-from pipeline import BONE_CONNECTIONS
+from handdet.features import FeatureScaler, detect_hand_coords, fill_missing, pack_model_input, reference_size, window_features, wrist_relative
+from handdet.pipeline import BONE_CONNECTIONS
 
 
 def _hand(value):

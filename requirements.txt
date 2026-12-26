@@ -1,10 +1,11 @@
-fastapi
-uvicorn[standard]
-python-multipart
-opencv-python-headless
-mediapipe>=1.0  # uses the HandLandmarker tasks API; the legacy mp.solutions.hands API is gone
-numpy
-torch
-scikit-learn
-matplotlib
-seaborn
+# Pinned to the minor versions the checkpoints and tests were verified with.
+fastapi~=0.165.0
+uvicorn[standard]~=0.54.0
+python-multipart~=0.0.34
+opencv-python-headless~=5.1.0
+mediapipe~=1.2.3  # uses the HandLandmarker tasks API; the legacy mp.solutions.hands API is gone
+numpy~=2.5.5
+torch~=2.15.0
+scikit-learn~=1.9.1
+matplotlib~=3.11.2
+seaborn~=0.13.2
